@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Overhead Door Company, North Little Rock</title>
+<style>
+:root{--navy:#2b2d33;--or:#cc0a0a;--cr:#ffffff}
+*{box-sizing:border-box;margin:0}
+html,body{height:100%;overflow:hidden;background:var(--navy);color:var(--cr);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+button,a{font:inherit;color:inherit;text-decoration:none;border:0;cursor:pointer;-webkit-tap-highlight-color:transparent}
+:focus-visible{outline:3px solid #fff;outline-offset:2px}
+[hidden]{display:none!important}
+#ar{position:fixed;inset:0 0 var(--dock,190px);overflow:hidden;z-index:0}
+#flat{position:fixed;inset:0 0 var(--dock,190px);display:grid;place-items:center;background:linear-gradient(#e7e7e7,#b9bbc0);z-index:1}
+#flat canvas{max-width:100%;max-height:100%}
+#home{position:fixed;inset:0 0 var(--dock,190px);z-index:3;background:var(--navy);display:flex;flex-direction:column;justify-content:center;gap:14px;padding:20px 24px;overflow:auto}
+#home img{width:100%;max-width:340px;max-height:30vh;object-fit:cover;object-position:50% 12%;border-radius:10px}
+h1{font-size:clamp(26px,8vw,38px);line-height:1.08;font-weight:900;text-wrap:balance}
+#home p{font-size:17px;line-height:1.4;max-width:34ch}
+.go{background:var(--or);color:#fff;font-weight:800;font-size:20px;padding:16px;border-radius:12px;width:100%;max-width:420px}
+.alt{background:none;text-decoration:underline;font-size:17px;padding:10px;width:100%;max-width:420px}
+#hint{position:fixed;left:16px;right:16px;top:calc(14px + env(safe-area-inset-top));z-index:3;text-align:center;pointer-events:none}
+#hint span{display:inline-block;background:#2b2d33e6;padding:10px 16px;border-radius:12px;font-weight:700;font-size:16px}
+#tools{position:fixed;right:12px;bottom:calc(var(--dock,190px) + 12px);z-index:3;display:flex;gap:8px}
+#tools button{background:#2b2d33e6;min-height:44px;padding:0 16px;border-radius:12px;font-weight:700}
+#dock{position:fixed;left:0;right:0;bottom:0;z-index:4;background:var(--navy);padding:10px 12px calc(12px + env(safe-area-inset-bottom))}
+#reviews{overflow:hidden;margin:0 -12px 10px}
+#track{display:flex;width:max-content}
+#track figure{width:270px;margin-left:10px;background:var(--cr);color:var(--navy);border-radius:6px;padding:10px 12px;border-left:5px solid var(--or)}
+#track blockquote{font-size:15px;line-height:1.3;font-weight:600}
+#track figcaption{font-size:13px;margin-top:4px}
+#track .st{color:#cc0a0a;letter-spacing:1px}
+@media (prefers-reduced-motion:reduce){#reviews{overflow-x:auto}}
+.btns{display:flex;gap:8px}.btns+.btns{margin-top:8px}.btns small{display:block;font-size:15px;font-weight:600}
+.btns a{flex:1;text-align:center;padding:10px 6px;border-radius:12px;font-weight:800;font-size:16px;line-height:1.3;background:#55585f}
+.btns a.main{background:var(--or);color:#fff}
+@keyframes ring{50%{box-shadow:0 0 0 7px #cc0a0a66}}.ring{animation:ring 1.1s infinite}@media (prefers-reduced-motion:reduce){.ring{animation:none;outline:3px solid #fff}}
+#unmute{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(var(--dock,190px) + 68px);z-index:3;background:var(--or);color:#fff;font-weight:800;font-size:18px;padding:14px 26px;border-radius:30px;white-space:nowrap}
+#cam{position:fixed;left:0;top:0;width:100%;height:calc(100% - var(--dock,190px));object-fit:cover;background:#2b2d33}
+</style></head><body>
+<video id="cam" playsinline muted autoplay></video><div id="ar"></div>
+<div id="flat" hidden><canvas id="fc" width="960" height="740"></canvas></div>
+<main id="home">
+  <img src="media/poster.jpg" alt="A garage door technician in front of an open garage">
+  <h1 id="tag"></h1>
+  <p>Tap Start, allow the camera, then point your phone at the garage logo.</p>
+  <button class="go" id="start">Start</button>
+  <button class="alt" id="nocam">Watch without the camera</button>
+</main>
+<div id="hint" hidden role="status"><span></span></div>
+<div id="tools" hidden><button id="flatbtn" hidden>Watch without camera</button><button id="sound" hidden>Sound off</button><button id="again" hidden>Play again</button></div>
+<footer id="dock">
+  <section id="reviews" aria-label="Customer reviews"><div id="track"></div></section>
+  <nav id="calls" class="btns" aria-label="Call us"></nav><nav id="btns2" class="btns" hidden><a id="text">Text us</a><a id="quote">Get a quote</a></nav>
+</footer>
+<video id="clip" src="media/clip.mp4" playsinline webkit-playsinline preload="auto" crossorigin="anonymous" style="position:fixed;width:2px;height:2px;opacity:.01;left:0;top:0;pointer-events:none"></video>
+<script>
+// Open the camera at once, while the rest is still arriving, and hand that same stream to the tracker later.
+(() => {
+  const $ = i => document.getElementById(i), md = navigator.mediaDevices;
+  if (!md || !md.getUserMedia) return;
+  $("home").hidden = true; $("hint").hidden = false; $("hint").firstElementChild.textContent = "Allow the camera to open the door";
+  const ask = md.getUserMedia.bind(md);
+  window.CAM = ask({ audio: false, video: { facingMode: "environment" } }).then(s => { const v = $("cam"); v.srcObject = s; v.play().catch(() => {}); $("hint").firstElementChild.textContent = "Point at the door"; return s; });
+  window.CAM.catch(() => {});
+  md.getUserMedia = () => window.CAM;
+})();
+</script>
+<script src="config.js"></script><script src="app.js"></script>
+</body></html>
