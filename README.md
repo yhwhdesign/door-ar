@@ -1,6 +1,6 @@
 # door-ar
 
-Point a phone at the "TAP THE DOOR" logo and the garage door opens on top of it.
+Scan the code in the "SCAN THE DOOR" logo with a phone camera, open the link, keep pointing at it, and the garage door opens on top of it.
 
 Live page: https://yhwhdesign.github.io/door-ar/ (served from `main` by GitHub Pages)
 
@@ -15,7 +15,8 @@ Live page: https://yhwhdesign.github.io/door-ar/ (served from `main` by GitHub P
 
 ## Files
 
-- `config.js`: phone numbers, reviews, sound
+- `config.js`: phone numbers, address, specials link, reviews, sound
+- `media/home.jpg`, `media/ohd-logo.png`: closing page. House photo is from Overhead Door DoorView
 - `app.js`: camera, tracking, playback
 - `media/clip.mp4`: the ad. Picture on the top half, its transparency on the bottom half
 - `media/voice.mp3`: the same voice, used when a phone blocks the video's own sound

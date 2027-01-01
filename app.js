@@ -7,8 +7,10 @@ document.title = `${C.company}, ${C.place}`;
 // ---- buttons
 const digits = s => s.replace(/[^\d+]/g, "");
 C.calls.forEach((c, i) => {
-  const a = document.createElement("a"), n = document.createElement("small");
-  a.href = "tel:" + digits(c.phone); a.append("Call: " + c.label); n.textContent = c.phone; a.append(n);
+  const a = document.createElement("a"), i2 = document.createElement("i"), d = document.createElement("div"), l = document.createElement("span"), n = document.createElement("b");
+  i2.innerHTML = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6.6 10.8a15 15 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.25 11.4 11.4 0 0 0 3.6.57 1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.57 3.57a1 1 0 0 1-.25 1.02z"/></svg>';
+  l.textContent = c.label; n.textContent = c.phone; d.append(l, n);
+  a.href = "tel:" + digits(c.phone); a.setAttribute("aria-label", `Call ${c.label}, ${c.phone}`); a.append(i2, d);
   if (!i) a.className = "main"; $("calls").append(a);
 });
 if (C.textNumber) $("text").href = "sms:" + digits(C.textNumber); else show("text", false);
@@ -83,7 +85,24 @@ addEventListener("pointerup", () => { if (!asking) return; asking = false; if (c
 const soundLabel = () => { $("sound").textContent = wantMute ? "Sound off" : "Sound on"; };
 $("sound").onclick = () => { wantMute = !wantMute; if (how === "ctx") gain.gain.value = wantMute ? 0 : 1; else clip.muted = wantMute; soundLabel(); };
 $("again").onclick = () => { clip.currentTime = 0; show("again", false); play(); };
-clip.onended = () => show("again", true);
+// ---- closing page: fades in when the video ends, or if they lower the phone during its last seconds
+$("endh").textContent = C.specialsText; $("deal").firstElementChild.textContent = C.specialsButton; $("deal").href = C.specialsUrl;
+C.address.forEach((t, i) => { if (i) $("map").append(document.createElement("br")); $("map").append(t); });
+$("map").href = "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(C.company + ", " + C.address.join(", "));
+ready.then(() => { new Image().src = "media/home.jpg"; });
+let done = false;
+function finish() {
+  if (done) return; done = true;
+  clip.pause(); document.querySelector("#calls .main").classList.remove("ring"); hint(""); show("tools", false); show("end", true); $("end").offsetWidth; $("end").classList.add("in");
+  // The camera has done its job: switch it off once the page has covered it.
+  setTimeout(() => { if (done && ar) { try { ar.renderer.setAnimationLoop(null); ar.stop(); } catch (e) {} ar = null; } }, 1100);
+}
+$("replay").onclick = () => {
+  if (ar) { try { ar.renderer.setAnimationLoop(null); ar.stop(); } catch (e) {} ar = null; }
+  done = false; clip.currentTime = 0; $("end").classList.remove("in"); show("end", false); show("tools", true);
+  if (mode === "flat") play(); else watchFlat();
+};
+clip.onended = finish;
 function begin() { show("home", false); show("tools", true); show("sound", C.hasSound); soundLabel(); }
 const flatKeyer = () => {
   const gl = $("fc").getContext("webgl", { premultipliedAlpha: false, alpha: true });
@@ -121,23 +140,33 @@ const go = async auto => {
     const { THREE, MindARThree } = await import("./vendor/ar.js");
     if (mode !== "ar") return;
     await window.CAM;
-    ar = new MindARThree({ container: $("ar"), imageTargetSrc: "media/target.mind", uiLoading: "no", uiScanning: "no", uiError: "no", filterMinCF: 0.001, filterBeta: 0.01, missTolerance: 10 });
+    ar = new MindARThree({ container: $("ar"), imageTargetSrc: "media/target.mind?v=2", uiLoading: "no", uiScanning: "no", uiError: "no", filterMinCF: 0.001, filterBeta: 0.01, missTolerance: 10 });
     const tex = new THREE.VideoTexture(clip);
-    // The scene covers the garage in the logo and leaves SCAN ME showing underneath.
+    // The scene covers the garage in the logo and leaves SCAN THE DOOR showing underneath.
     const W = 960 / 860, H = 740 / 860;
-    const PLACE = [[1.45, 0.206]];
+    // Big: more than twice the logo's width, and at least as wide as the screen however far away the phone is.
+    // The clip has clear margins, so 1.12 puts the garage itself edge to edge.
+    // The driveway stays on the logo's floor line whatever the size.
+    const PLACE = [[2.1, -0.444]], MOST = 1.12, LEAST = 1;
     const stands = [], fade = { value: 0 }, drift = new THREE.Vector3(), was = new THREE.Vector3();
     let then = 0;
-    PLACE.forEach(([size, y], i) => {
+    PLACE.forEach(([size, floor], i) => {
       const a = ar.addAnchor(i);
       const mesh = new THREE.Mesh(new THREE.PlaneGeometry(W * size, H * size), new THREE.ShaderMaterial({
         transparent: true, depthWrite: false, uniforms: { m: { value: tex }, gone: fade },
         vertexShader: "varying vec2 v;void main(){v=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",
         fragmentShader: `varying vec2 v;uniform sampler2D m;uniform float gone;${CUT}void main(){gl_FragColor=soft(m,v,1.,gone*.016);gl_FragColor.a*=1.-smoothstep(.15,1.,gone);if(gl_FragColor.a<.02)discard;}` }));
-      mesh.position.set(0, y, 0.002);
-      const stand = new THREE.Group(); stand.add(mesh); stand.visible = false; ar.scene.add(stand); stands.push([a.group, stand]);
-      a.onTargetFound = () => { window.arTarget = i; tracking = true; clearTimeout(stuck); hint(""); show("flatbtn", false); if (!clip.ended) play(); };
-      a.onTargetLost = () => { tracking = false; hint("Point back at the logo"); };
+      mesh.position.set(0, floor + H * size / 2, 0.002);
+      const fit = (st, k) => {
+        const box = $("ar").clientWidth, px = W * size * st.scale.x * ar.camera.projectionMatrix.elements[0] / -st.position.z * ar.renderer.domElement.clientWidth / 2;
+        if (!(px > 0)) return;
+        const f = Math.max(LEAST * box, Math.min(MOST * box, px)) / px, now = mesh.scale.x + (f - mesh.scale.x) * k;
+        mesh.scale.set(now, now, 1); mesh.position.y = floor + H * size * now / 2;
+        mesh.position.x += (-0.6 * st.position.x / st.scale.x - mesh.position.x) * k;   // lean toward the middle of the screen so nothing is cut off
+      };
+      const stand = new THREE.Group(); stand.add(mesh); stand.visible = false; ar.scene.add(stand); stands.push([a.group, stand, fit]);
+      a.onTargetFound = () => { window.arTarget = i; tracking = true; clearTimeout(stuck); hint(""); show("flatbtn", false); if (!clip.ended && !done) play(); };
+      a.onTargetLost = () => { tracking = false; if (!done) hint("Point back at the logo"); };
     });
     await ready;
     await ar.start();
@@ -151,13 +180,13 @@ const go = async auto => {
       const on = stands.some(([g]) => g.visible);
       fade.value = Math.max(0, Math.min(1, fade.value + (on ? -dt / 0.45 : dt / 0.7)));
       volume(1 - fade.value);
-      if (!on && fade.value >= 1 && !clip.paused) clip.pause();
-      for (const [g, st] of stands) {
+      if (!on && fade.value >= 1 && !clip.paused) { clip.pause(); if (closing()) finish(); }
+      for (const [g, st, fit] of stands) {
         if (g.visible) {
           g.matrix.decompose(p, q, s); x.set(1, 0, 0).applyQuaternion(q);
           face.setFromAxisAngle(Z, Math.atan2(x.y, x.x)).slerp(q, TILT);
           const k = st.visible ? 0.45 : 1;
-          st.position.lerp(p, k); st.scale.lerp(s, k); st.quaternion.slerp(face, k);
+          st.position.lerp(p, k); st.scale.lerp(s, k); st.quaternion.slerp(face, k); fit(st, k === 1 ? 1 : 0.12);
         }
         else if (st.visible) { st.position.addScaledVector(drift, dt); drift.multiplyScalar(Math.pow(0.05, dt)); if (fade.value >= 1) st.visible = false; }
         if (g.visible) { if (st.visible && dt) drift.subVectors(st.position, was).divideScalar(dt); was.copy(st.position); st.visible = true; }
@@ -175,5 +204,5 @@ if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) go(true);
 const CLOSE_AT = 16.8, main = document.querySelector("#calls .main");
 const closing = () => !$("tools").hidden && (clip.ended || clip.currentTime >= CLOSE_AT);
 for (const id of ["ar", "flat"]) $(id).addEventListener("click", () => { if (closing()) main.click(); });
-clip.addEventListener("timeupdate", () => main.classList.toggle("ring", closing()));
-clip.addEventListener("ended", () => main.classList.add("ring"));
+clip.addEventListener("timeupdate", () => main.classList.toggle("ring", closing() && !done));
+
